@@ -1,0 +1,12 @@
+{
+  "name": "markdown-to-plurk",
+  "version": "1.0.0",
+  "description": "Convert markdown to Plurk styling markup",
+  "main": "index.js",
+  "scripts": {
+    "test": "node index.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

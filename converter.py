@@ -115,65 +115,101 @@ def format_plurk_lists(text: str) -> str:
 def split_plurk_posts(text: str, limit: int = 360) -> List[str]:
     """
     Splits text into chunks of at most `limit` characters.
-    Attempts to break at line or sentence boundaries where possible.
+    Groups the text by blocks separated by blank lines (e.g. numbered sections),
+    keeping sections intact in a single post if they fit, and inserts a newline between them.
     """
+    # Split the text into logical blocks by blank lines
+    raw_blocks = re.split(r'\n\s*\n', text)
+    blocks = [b.strip() for b in raw_blocks if b.strip()]
+    
     posts = []
     current_post = ""
-    lines = text.split('\n')
-
-    for i, line in enumerate(lines):
-        line_to_add = line + ('\n' if i < len(lines) - 1 else '')
-
-        if len(current_post) + len(line_to_add) <= limit:
-            current_post += line_to_add
-        else:
-            if current_post:
-                posts.append(current_post.rstrip('\n'))
-                current_post = ""
-
-            if len(line) > limit:
-                # Split line into sentences
-                sentences = re.split(r'([。！？；])', line)
-                reconstructed = []
-                temp = ""
-                for part in sentences:
-                    if part in ('。', '！', '？', '；'):
-                        reconstructed.append(temp + part)
-                        temp = ""
-                    else:
-                        if temp:
-                            reconstructed.append(temp)
-                        temp = part
-                if temp:
-                    reconstructed.append(temp)
-
-                for s in reconstructed:
-                    if len(current_post) + len(s) <= limit:
-                        current_post += s
-                    else:
-                        if current_post:
-                            posts.append(current_post.rstrip('\n'))
-                            current_post = ""
-
-                        if len(s) > limit:
-                            for j in range(0, len(s), limit):
-                                chunk = s[j:j+limit]
-                                if len(current_post) + len(chunk) <= limit:
-                                    current_post += chunk
-                                else:
-                                    if current_post:
-                                        posts.append(current_post.rstrip('\n'))
-                                    current_post = chunk
-                        else:
-                            current_post = s
-                if i < len(lines) - 1:
-                    current_post += '\n'
+    
+    def split_large_block(block_text: str, limit: int) -> List[str]:
+        # Helper to split a single large block using the line/sentence/character logic
+        block_posts = []
+        current_bp = ""
+        lines = block_text.split('\n')
+        for i, line in enumerate(lines):
+            line_to_add = line + ('\n' if i < len(lines) - 1 else '')
+            if len(current_bp) + len(line_to_add) <= limit:
+                current_bp += line_to_add
             else:
-                current_post = line_to_add
+                if current_bp:
+                    block_posts.append(current_bp.rstrip('\n'))
+                    current_bp = ""
+                
+                if len(line) > limit:
+                    # Split line into sentences
+                    sentences = re.split(r'([。！？；])', line)
+                    reconstructed = []
+                    temp = ""
+                    for part in sentences:
+                        if part in ('。', '！', '？', '；'):
+                            reconstructed.append(temp + part)
+                            temp = ""
+                        else:
+                            if temp:
+                                reconstructed.append(temp)
+                            temp = part
+                    if temp:
+                        reconstructed.append(temp)
+                        
+                    for s in reconstructed:
+                        if len(current_bp) + len(s) <= limit:
+                            current_bp += s
+                        else:
+                            if current_bp:
+                                block_posts.append(current_bp.rstrip('\n'))
+                                current_bp = ""
+                            
+                            if len(s) > limit:
+                                for j in range(0, len(s), limit):
+                                    chunk = s[j:j+limit]
+                                    if len(current_bp) + len(chunk) <= limit:
+                                        current_bp += chunk
+                                    else:
+                                        if current_bp:
+                                            block_posts.append(current_bp.rstrip('\n'))
+                                        current_bp = chunk
+                            else:
+                                current_bp = s
+                    if i < len(lines) - 1:
+                        current_bp += '\n'
+                else:
+                    current_bp = line_to_add
+        if current_bp:
+            block_posts.append(current_bp.rstrip('\n'))
+        return block_posts
 
+    for block in blocks:
+        if not current_post:
+            if len(block) <= limit:
+                current_post = block
+            else:
+                # Block is too large, split it
+                sub_posts = split_large_block(block, limit)
+                if sub_posts:
+                    posts.extend(sub_posts[:-1])
+                    current_post = sub_posts[-1]
+        else:
+            # Check if block fits in the current post with a blank line separator
+            if len(current_post) + 2 + len(block) <= limit:
+                current_post += "\n\n" + block
+            else:
+                # Does not fit, save current post and start a new one
+                posts.append(current_post)
+                if len(block) <= limit:
+                    current_post = block
+                else:
+                    sub_posts = split_large_block(block, limit)
+                    if sub_posts:
+                        posts.extend(sub_posts[:-1])
+                        current_post = sub_posts[-1]
+                        
     if current_post:
-        posts.append(current_post.rstrip('\n'))
-
+        posts.append(current_post)
+        
     return posts
 
 def markdown_to_plurk(md: str, split_limit: int = None) -> Union[str, List[str]]:
@@ -214,6 +250,16 @@ def markdown_to_plurk(md: str, split_limit: int = None) -> Union[str, List[str]]
 
     # 4. Format lists to Plurk-friendly representation
     result = format_plurk_lists(result)
+
+    # Insert blank line before any numbered section starting with "1. ", "2. ", etc.
+    lines = result.split('\n')
+    formatted_lines = []
+    for i, line in enumerate(lines):
+        if re.match(r'^\d+\.\s', line):
+            if i > 0 and formatted_lines and formatted_lines[-1].strip() != "":
+                formatted_lines.append("")
+        formatted_lines.append(line)
+    result = '\n'.join(formatted_lines)
 
     # 5. Convert Markdown links [text](url) -> url (text)
     result = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'\2 (\1)', result)

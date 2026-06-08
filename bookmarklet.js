@@ -344,66 +344,122 @@
     }
 
     function splitPlurkPosts(text, limit = 360) {
+      const rawBlocks = text.split(/\n\s*\n/);
+      const blocks = [];
+      for (let i = 0; i < rawBlocks.length; i++) {
+        const b = rawBlocks[i].trim();
+        if (b) blocks.push(b);
+      }
+
       const posts = [];
       let currentPost = "";
-      const lines = text.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        const lineToAdd = line + (i < lines.length - 1 ? '\n' : '');
-
-        if (currentPost.length + lineToAdd.length <= limit) {
-          currentPost += lineToAdd;
-        } else {
-          if (currentPost) posts.push(currentPost.replace(/\n$/, ''));
-          currentPost = "";
-
-          if (line.length > limit) {
-            const sentences = line.split(/([。！？；])/);
-            const reconstructed = [];
-            let temp = "";
-            for (let k = 0; k < sentences.length; k++) {
-              const part = sentences[k];
-              if (part === '。' || part === '！' || part === '？' || part === '；') {
-                reconstructed.push(temp + part);
-                temp = "";
-              } else {
-                if (temp) reconstructed.push(temp);
-                temp = part;
-              }
+      function splitLargeBlock(blockText, limit) {
+        const blockPosts = [];
+        let currentBp = "";
+        const lines = blockText.split('\n');
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          const lineToAdd = line + (i < lines.length - 1 ? '\n' : '');
+          if (currentBp.length + lineToAdd.length <= limit) {
+            currentBp += lineToAdd;
+          } else {
+            if (currentBp) {
+              blockPosts.push(currentBp.replace(/\n$/, ''));
+              currentBp = "";
             }
-            if (temp) reconstructed.push(temp);
 
-            for (let k = 0; k < reconstructed.length; k++) {
-              const s = reconstructed[k];
-              if (currentPost.length + s.length <= limit) {
-                currentPost += s;
-              } else {
-                if (currentPost) posts.push(currentPost.replace(/\n$/, ''));
-                currentPost = "";
-
-                if (s.length > limit) {
-                  for (let j = 0; j < s.length; j += limit) {
-                    const chunk = s.substring(j, j + limit);
-                    if (currentPost.length + chunk.length <= limit) {
-                      currentPost += chunk;
-                    } else {
-                      if (currentPost) posts.push(currentPost.replace(/\n$/, ''));
-                      currentPost = chunk;
-                    }
-                  }
+            if (line.length > limit) {
+              const sentences = line.split(/([。！？；])/);
+              const reconstructed = [];
+              let temp = "";
+              for (let k = 0; k < sentences.length; k++) {
+                const part = sentences[k];
+                if (part === '。' || part === '！' || part === '？' || part === '；') {
+                  reconstructed.push(temp + part);
+                  temp = "";
                 } else {
-                  currentPost = s;
+                  if (temp) reconstructed.push(temp);
+                  temp = part;
                 }
               }
+              if (temp) reconstructed.push(temp);
+
+              for (let k = 0; k < reconstructed.length; k++) {
+                const s = reconstructed[k];
+                if (currentBp.length + s.length <= limit) {
+                  currentBp += s;
+                } else {
+                  if (currentBp) {
+                    blockPosts.push(currentBp.replace(/\n$/, ''));
+                    currentBp = "";
+                  }
+
+                  if (s.length > limit) {
+                    for (let j = 0; j < s.length; j += limit) {
+                      const chunk = s.substring(j, j + limit);
+                      if (currentBp.length + chunk.length <= limit) {
+                        currentBp += chunk;
+                      } else {
+                        if (currentBp) blockPosts.push(currentBp.replace(/\n$/, ''));
+                        currentBp = chunk;
+                      }
+                    }
+                  } else {
+                    currentBp = s;
+                  }
+                }
+              }
+              if (i < lines.length - 1) currentBp += '\n';
+            } else {
+              currentBp = lineToAdd;
             }
-            if (i < lines.length - 1) currentPost += '\n';
+          }
+        }
+        if (currentBp) {
+          blockPosts.push(currentBp.replace(/\n$/, ''));
+        }
+        return blockPosts;
+      }
+
+      for (let i = 0; i < blocks.length; i++) {
+        const block = blocks[i];
+        if (!currentPost) {
+          if (block.length <= limit) {
+            currentPost = block;
           } else {
-            currentPost = lineToAdd;
+            const subPosts = splitLargeBlock(block, limit);
+            if (subPosts.length > 0) {
+              for (let k = 0; k < subPosts.length - 1; k++) {
+                posts.push(subPosts[k]);
+              }
+              currentPost = subPosts[subPosts.length - 1];
+            }
+          }
+        } else {
+          if (currentPost.length + 2 + block.length <= limit) {
+            currentPost += "\n\n" + block;
+          } else {
+            posts.push(currentPost);
+            if (block.length <= limit) {
+              currentPost = block;
+            } else {
+              const subPosts = splitLargeBlock(block, limit);
+              if (subPosts.length > 0) {
+                for (let k = 0; k < subPosts.length - 1; k++) {
+                  posts.push(subPosts[k]);
+                }
+                currentPost = subPosts[subPosts.length - 1];
+              }
+            }
           }
         }
       }
-      if (currentPost) posts.push(currentPost.replace(/\n$/, ''));
+
+      if (currentPost) {
+        posts.push(currentPost);
+      }
+
       return posts;
     }
 
@@ -425,6 +481,20 @@
 
       result = formatInlineBullets(result);
       result = formatPlurkLists(result);
+
+      // Insert blank line before any numbered section starting with "1. ", "2. ", etc.
+      const lines = result.split('\n');
+      const formattedLines = [];
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/^\d+\.\s/.test(line)) {
+          if (i > 0 && formattedLines.length > 0 && formattedLines[formattedLines.length - 1].trim() !== "") {
+            formattedLines.push("");
+          }
+        }
+        formattedLines.push(line);
+      }
+      result = formattedLines.join('\n');
 
       // Conversions
       result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$2 ($1)');

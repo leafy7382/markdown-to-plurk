@@ -60,7 +60,7 @@ const tests = [
   {
     name: 'List layout normalization',
     input: '* Item 1\n  * Item 1a\n    * Item 1a-i\n1. Numbered 1\n  1. Numbered 1.1',
-    expected: '　• Item 1\n　　↳ Item 1a\n　　　↳ Item 1a-i\n1. Numbered 1\n　　↳ 1. Numbered 1.1'
+    expected: '　• Item 1\n　　↳ Item 1a\n　　　↳ Item 1a-i\n\n1. Numbered 1\n　　↳ 1. Numbered 1.1'
   },
   {
     name: 'Inline bullet splitting',

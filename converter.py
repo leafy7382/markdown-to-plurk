@@ -67,13 +67,13 @@ def link_youtube_timestamps(text: str) -> str:
 
 def format_inline_bullets(text: str) -> str:
     """
-    Splits inline bullets (•) that follow numbered items onto new lines.
+    Splits inline bullets (•) that follow list items onto new lines.
     For example: "1. Item: • Bullet" -> "1. Item:\n• Bullet"
     """
     lines = text.split('\n')
     formatted_lines = []
     for line in lines:
-        if re.match(r'^\d+\.', line):
+        if re.match(r'^([ \t]*)([*+-•]|\d+\.)', line):
             # Replace inline bullet patterns like " • " with a newline
             line = re.sub(r'\s*(•)\s+', r'\n\1 ', line)
         formatted_lines.append(line)

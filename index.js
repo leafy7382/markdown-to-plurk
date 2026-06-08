@@ -62,7 +62,7 @@ function formatInlineBullets(text) {
 
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i];
-    if (/^\d+\./.test(line)) {
+    if (/^([ \t]*)([*+-•]|\d+\.)/.test(line)) {
       // Replace inline bullet patterns like " • " with a newline and bullet
       line = line.replace(/\s*(•)\s+/g, '\n$1 ');
     }

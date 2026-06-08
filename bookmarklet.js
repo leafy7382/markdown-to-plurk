@@ -312,7 +312,7 @@
 
     function formatInlineBullets(text) {
       return text.split('\n').map(line => {
-        if (/^\d+\./.test(line)) {
+        if (/^([ \t]*)([*+-•]|\d+\.)/.test(line)) {
           return line.replace(/\s*(•)\s+/g, '\n$1 ');
         }
         return line;

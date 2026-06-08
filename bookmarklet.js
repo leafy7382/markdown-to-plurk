@@ -313,7 +313,7 @@
     function formatInlineBullets(text) {
       return text.split('\n').map(line => {
         if (/^([ \t]*)([*+-•]|\d+\.)/.test(line)) {
-          return line.replace(/\s*(•)\s+/g, '\n$1 ');
+          return line.replace(/(\S.*?)\s*(•)\s+/g, '$1\n$2 ');
         }
         return line;
       }).join('\n');
@@ -498,6 +498,7 @@
 
       // Conversions
       result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$2 ($1)');
+      result = result.replace(/(\s|^)\*\s+([^：:\n]+)(?=：|:)/g, '$1**$2**');
       result = result.replace(/__(.*?)__/g, '**$1**');
       result = result.replace(/<u>(.*?)<\/u>/gi, '__$1__');
       result = result.replace(/(?<!_)_([^_]+)_(?!_)/g, '*$1*');

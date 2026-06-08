@@ -75,7 +75,7 @@ def format_inline_bullets(text: str) -> str:
     for line in lines:
         if re.match(r'^([ \t]*)([*+-•]|\d+\.)', line):
             # Replace inline bullet patterns like " • " with a newline
-            line = re.sub(r'\s*(•)\s+', r'\n\1 ', line)
+            line = re.sub(r'(\S.*?)\s*(•)\s+', r'\1\n\2 ', line)
         formatted_lines.append(line)
     return '\n'.join(formatted_lines)
 
@@ -263,6 +263,9 @@ def markdown_to_plurk(md: str, split_limit: int = None) -> Union[str, List[str]]
 
     # 5. Convert Markdown links [text](url) -> url (text)
     result = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'\2 (\1)', result)
+
+    # Convert single asterisk inline/list headers to bold (e.g. "* label:" -> "**label**:")
+    result = re.sub(r'(\s|^)\*\s+([^：:\n]+)(?=：|:)', r'\1**\2**', result)
 
     # 6. Convert Markdown bold with __bold__ -> **bold** (to free up __ for underlines)
     result = re.sub(r'__(.*?)__', r'**\1**', result)

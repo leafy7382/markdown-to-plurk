@@ -64,7 +64,7 @@ function formatInlineBullets(text) {
     let line = lines[i];
     if (/^([ \t]*)([*+-•]|\d+\.)/.test(line)) {
       // Replace inline bullet patterns like " • " with a newline and bullet
-      line = line.replace(/\s*(•)\s+/g, '\n$1 ');
+      line = line.replace(/(\S.*?)\s*(•)\s+/g, '$1\n$2 ');
     }
     formattedLines.push(line);
   }
@@ -298,6 +298,9 @@ function markdownToPlurk(md, splitLimit = null) {
 
   // 5. Convert Markdown links [text](url) -> url (text)
   result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$2 ($1)');
+
+  // Convert single asterisk inline/list headers to bold (e.g. "* label:" -> "**label**:")
+  result = result.replace(/(\s|^)\*\s+([^：:\n]+)(?=：|:)/g, '$1**$2**');
 
   // 6. Convert Markdown bold with __bold__ -> **bold** (to free up __ for underlines)
   result = result.replace(/__(.*?)__/g, '**$1**');

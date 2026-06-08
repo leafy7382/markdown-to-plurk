@@ -68,6 +68,11 @@ def test_markdown_to_plurk():
             "expected": "1. Test title:\n　• Bullet 1\n　• Bullet 2"
         },
         {
+            "name": "Single asterisk inline header to bold",
+            "input": "• Tabelog 評分： 3.59 * 在地饕客真實客單價（含酒水稅費）： • 午餐： 15,000",
+            "expected": "　• Tabelog 評分： 3.59 **在地饕客真實客單價（含酒水稅費）**：\n　• 午餐： 15,000"
+        },
+        {
             "name": "YouTube link reordering",
             "input": "Hello.\n影片連結：http://www.youtube.com/watch?v=123\nToken usage: 12%",
             "expected": "影片連結：http://www.youtube.com/watch?v=123\nHello.\nToken usage: 12%"
